@@ -1,0 +1,79 @@
+# ==============================
+# DocTrace — Docker 生产 profile
+# 主机名 = docker-compose 里的服务名
+# ==============================
+
+spring:
+  datasource:
+    url: jdbc:mysql://mysql:${MYSQL_PORT:3306}/${MYSQL_DATABASE:kb_system}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${MYSQL_USER:doc_trace}
+    password: ${MYSQL_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update     # 首次自动建表；生产可改为 validate
+    show-sql: false
+  data:
+    redis:
+      host: redis
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 2s
+  rabbitmq:
+    host: rabbitmq
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:doc_trace}
+    password: ${RABBITMQ_PASSWORD:}
+    connection-timeout: 15s
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 1
+        retry:
+          enabled: true
+          max-attempts: 1
+          initial-interval: 500ms
+
+server:
+  port: 8080
+
+app:
+  storage-dir: /app/data/uploads
+  sample-data-enabled: false
+  async:
+    enabled: ${APP_ASYNC_ENABLED:false}
+    max-retry: 5
+    retry-interval-ms: 30000
+  cache:
+    redis-enabled: true
+    daily-quota-cache-ttl-ms: 900000
+  ai:
+    provider: auto
+    base-url: http://ollama:${OLLAMA_PORT:11434}
+    chat-model: ${OLLAMA_CHAT_MODEL:qwen2.5:7b}
+    embedding-model: ${OLLAMA_EMBEDDING_MODEL:bge-m3}
+    timeout-seconds: 240
+    max-results: 6
+    min-score: 0.2
+    temperature: 0.2
+    chunk-size: 700
+    chunk-overlap: 120
+
+logging:
+  level:
+    root: INFO
+    com.sdmu.kb: INFO
+    org.hibernate.SQL: WARN
+  file:
+    name: /app/data/app.log
+  logback:
+    rollingpolicy:
+      max-file-size: 50MB
+      max-history: 10
+      total-size-cap: 500MB

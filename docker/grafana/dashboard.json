@@ -1,0 +1,85 @@
+{
+  "uid": "doc-trace-rag",
+  "title": "知章 DocTrace RAG 监控大盘",
+  "tags": ["rag", "doc-trace"],
+  "timezone": "browser",
+  "version": 1,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "今日问答总次数",
+      "datasource": "Prometheus",
+      "targets": [{"expr": "rate(doc_trace_chat_ask_latency_seconds_count[1d])"}],
+      "position": {"h": 6, "w": 6, "x": 0, "y": 0}
+    },
+    {
+      "type": "stat",
+      "title": "P50 问答延迟",
+      "datasource": "Prometheus",
+      "targets": [{"expr": "histogram_quantile(0.50, rate(doc_trace_chat_ask_latency_seconds_bucket[5m]))"}],
+      "unit": "s",
+      "position": {"h": 6, "w": 6, "x": 6, "y": 0}
+    },
+    {
+      "type": "stat",
+      "title": "P95 问答延迟",
+      "datasource": "Prometheus",
+      "targets": [{"expr": "histogram_quantile(0.95, rate(doc_trace_chat_ask_latency_seconds_bucket[5m]))"}],
+      "unit": "s",
+      "position": {"h": 6, "w": 6, "x": 12, "y": 0}
+    },
+    {
+      "type": "stat",
+      "title": "P99 问答延迟",
+      "datasource": "Prometheus",
+      "targets": [{"expr": "histogram_quantile(0.99, rate(doc_trace_chat_ask_latency_seconds_bucket[5m]))"}],
+      "unit": "s",
+      "position": {"h": 6, "w": 6, "x": 18, "y": 0}
+    },
+    {
+      "type": "timeseries",
+      "title": "RAG 问答延迟分布 (最近 24h)",
+      "datasource": "Prometheus",
+      "targets": [
+        {"expr": "histogram_quantile(0.50, rate(doc_trace_chat_ask_latency_seconds_bucket[5m]))", "legendFormat": "P50"},
+        {"expr": "histogram_quantile(0.95, rate(doc_trace_chat_ask_latency_seconds_bucket[5m]))", "legendFormat": "P95"},
+        {"expr": "histogram_quantile(0.99, rate(doc_trace_chat_ask_latency_seconds_bucket[5m]))", "legendFormat": "P99"}
+      ],
+      "unit": "s",
+      "position": {"h": 10, "w": 24, "x": 0, "y": 6}
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP 请求 QPS",
+      "datasource": "Prometheus",
+      "targets": [{"expr": "sum(rate(http_server_requests_seconds_count[5m])) by (uri)", "legendFormat": "{{uri}}"}],
+      "position": {"h": 10, "w": 12, "x": 0, "y": 16}
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP 5xx 错误率",
+      "datasource": "Prometheus",
+      "targets": [{"expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) / sum(rate(http_server_requests_seconds_count[5m]))", "legendFormat": "5xx 错误率"}],
+      "unit": "percent",
+      "position": {"h": 10, "w": 12, "x": 12, "y": 16}
+    },
+    {
+      "type": "stat",
+      "title": "JVM 堆内存 (MB)",
+      "datasource": "Prometheus",
+      "targets": [{"expr": "jvm_memory_used_bytes{area=\"heap\"} / 1024 / 1024"}],
+      "unit": "mbytes",
+      "position": {"h": 6, "w": 12, "x": 0, "y": 26}
+    },
+    {
+      "type": "stat",
+      "title": "CPU 使用率",
+      "datasource": "Prometheus",
+      "targets": [{"expr": "system_cpu_usage"}],
+      "unit": "percentunit",
+      "position": {"h": 6, "w": 12, "x": 12, "y": 26}
+    }
+  ],
+  "templating": {"list": []},
+  "annotations": {"list": []}
+}

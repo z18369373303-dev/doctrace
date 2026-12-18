@@ -1,0 +1,93 @@
+server:
+  port: 8080
+  servlet:
+    session:
+      timeout: 120m
+      cookie:
+        http-only: true
+        same-site: lax
+
+spring:
+  application:
+    name: doc-trace
+  profiles:
+    active: mysql
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
+  jpa:
+    open-in-view: false
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
+app:
+  storage-dir: ./data/uploads
+  sample-data-enabled: false
+  async:
+    enabled: false         # true = RabbitMQ 异步处理文档；false = 同步阻塞（默认，不依赖 RabbitMQ）
+    max-retry: 5
+    retry-interval-ms: 30000
+  cache:
+    redis-enabled: true    # Redis 缓存 + 限流（本机 Redis 已装）
+    daily-quota-cache-ttl-ms: 900000    # 每日配额缓存，用户级限流时每小时重查 DB 一次兜底
+  ai:
+    provider: auto
+    base-url: http://localhost:11434
+    chat-model: qwen2.5:7b
+    embedding-model: bge-m3
+    timeout-seconds: 180
+    max-results: 6
+    min-score: 0.2
+    temperature: 0.2
+    chunk-size: 700
+    chunk-overlap: 120
+  upload:
+    max-size-mb: 20
+    allowed-extensions: pdf,doc,docx,txt
+  chat:
+    daily-limit: 50
+
+logging:
+  level:
+    root: INFO
+    com.sdmu.kb: INFO
+    org.hibernate.SQL: WARN
+
+# ===== Actuator + Prometheus 监控 =====
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: doc-trace
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        doc_trace_chat_ask_latency_seconds: true
+      slo:
+        http.server.requests: 500ms,2000ms
+  health:
+    redis:
+      enabled: false       # Redis 偶尔没装，不强制 health 检查
+    rabbit:
+      enabled: false       # RabbitMQ 同样可选
+
+# ===== OpenAPI / Swagger UI =====
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    tags-sorter: alpha
+    operations-sorter: alpha
+  packages-to-scan: com.sdmu.kb

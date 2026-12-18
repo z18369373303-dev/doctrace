@@ -1,0 +1,183 @@
+services:
+
+  # ---------- MySQL ----------
+  mysql:
+    image: mysql:8.0
+    container_name: doc-trace-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+      - --max-connections=300
+      - --innodb-buffer-pool-size=256M
+      - --sync-binlog=0
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [doc-trace-net]
+
+  # ---------- Redis ----------
+  redis:
+    image: redis:7-alpine
+    container_name: doc-trace-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [doc-trace-net]
+
+  # ---------- RabbitMQ ----------
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: doc-trace-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    networks: [doc-trace-net]
+
+  # ---------- Ollama ----------
+  # 可选。首次拉起需要从互联网拉 qwen2.5:7b + bge-m3，耗时 20~60 分钟。
+  ollama:
+    profiles: ["ai"]
+    image: ollama/ollama:latest
+    container_name: doc-trace-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+    networks: [doc-trace-net]
+
+  # ---------- DocTrace 后端 ----------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MAVEN_OPTS: -DskipTests
+    image: doc-trace-app:latest
+    container_name: doc-trace-app
+    restart: unless-stopped
+    depends_on:
+      mysql:   { condition: service_healthy }
+      redis:   { condition: service_healthy }
+      rabbitmq:  { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
+      JAVA_OPTS: ${APP_JAVA_OPTS}
+      APP_ASYNC_ENABLED: ${APP_ASYNC_ENABLED:-false}
+      APP_AI_PROVIDER: ${APP_AI_PROVIDER:-local}
+      APP_STORAGE_DIR: /app/data/uploads
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      OLLAMA_PORT: ${OLLAMA_PORT:-11434}
+      TZ: Asia/Shanghai
+    volumes:
+      - app_uploads:/app/data/uploads
+      - app_logs:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [doc-trace-net]
+
+  # ---------- Nginx ----------
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: doc-trace-nginx
+    restart: unless-stopped
+    depends_on:
+      app: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${NGINX_PORT:-8080}:80"
+      # 如果有域名 + HTTPS，再加 443 端口映射 + SSL 证书
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [doc-trace-net]
+
+  # ---------- Prometheus + Grafana 监控 ----------
+  # 可选。启动后访问 Grafana http://localhost:3000 (admin / 你在 .env 配的密码)
+  # 添加 Prometheus 数据源（URL: http://prometheus:9090），然后 Import dashboard.json。
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: doc-trace-prometheus
+    restart: unless-stopped
+    depends_on:
+      app: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${PROM_PORT:-9090}:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=30d'
+    networks: [doc-trace-net]
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: doc-trace-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    depends_on:
+      - prometheus
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks: [doc-trace-net]
+
+# ---------- 持久化卷 ----------
+volumes:
+  mysql_data:       # MySQL 数据
+  redis_data:       # Redis 持久化
+  rabbitmq_data:    # RabbitMQ 队列状态
+  ollama_data:      # Ollama 模型缓存
+  app_uploads:      # 用户上传的原始文件
+  app_logs:         # Spring Boot 滚动日志
+  prometheus_data:  # Prometheus 指标存储（30 天保留）
+  grafana_data:     # Grafana dashboard / 用户配置
+
+# ---------- 内部网络 ----------
+networks:
+  doc-trace-net:
+    driver: bridge

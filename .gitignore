@@ -1,0 +1,12 @@
+target/
+.idea/
+*.iml
+.env
+logs/
+data/
+*.log
+*.key
+*.pem
+*.p12
+*.jks
+.DS_Store

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 · 知章 DocTrace 校园知识库</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="login-page">
+<div class="login-bg">
+    <span class="glow one"></span>
+    <span class="glow two"></span>
+</div>
+<main class="login-shell">
+    <section class="login-brand">
+        <div class="brand-logo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/>
+                <path d="M8 3v18"/>
+                <path d="M12 8h4M12 12h4"/>
+            </svg>
+        </div>
+        <h1>知章 DocTrace</h1>
+        <p class="brand-sub">校园智能知识库 · 让课程资料随手可得</p>
+        <ul class="brand-points">
+            <li>课程资料智能解析、切分与向量化入库</li>
+            <li>RAG 检索增强，回答标注原文出处</li>
+            <li>按课程隔离知识库可见范围</li>
+            <li>完整问答留痕，复习高频问题洞察</li>
+        </ul>
+        <div class="brand-footer">SPRING BOOT · LANGCHAIN4J · OLLAMA</div>
+    </section>
+    <section class="login-card">
+        <!-- 登录表单 -->
+        <div id="loginFormWrap">
+            <h2>欢迎回来</h2>
+            <p class="muted">使用学号登录；管理员请使用 admin 账号</p>
+            <form id="loginForm" autocomplete="on">
+                <label>学号
+                    <input id="loginId" name="loginId" autocomplete="username" placeholder="请输入学号，如 1001" maxlength="32">
+                </label>
+                <label>密码
+                    <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" maxlength="64">
+                </label>
+                <div id="loginError" class="form-error hidden"></div>
+                <button class="btn btn-primary btn-block" type="submit" id="loginBtn">登 录</button>
+            </form>
+            <div class="login-switch">
+                还没有账号？<a href="javascript:void(0)" id="goRegister">立即注册</a>
+            </div>
+            
+        </div>
+
+        <!-- 注册表单 -->
+        <div id="registerFormWrap" class="hidden">
+            <h2>创建账号</h2>
+            <p class="muted">注册后自动登录，即可上传课程资料并开始问答</p>
+            <form id="registerForm" autocomplete="on">
+                <label>学号
+                    <input id="regLoginId" name="loginId" autocomplete="username" placeholder="请输入学号" maxlength="32">
+                </label>
+                <label>姓名
+                    <input id="regName" name="name" placeholder="真实姓名" maxlength="64">
+                </label>
+                <label>邮箱（可选）
+                    <input id="regEmail" name="email" type="email" placeholder="用于找回密码（暂未启用）" maxlength="128">
+                </label>
+                <label>密码
+                    <input id="regPassword" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位" maxlength="64">
+                </label>
+                <div id="registerError" class="form-error hidden"></div>
+                <button class="btn btn-primary btn-block" type="submit" id="registerBtn">注 册</button>
+            </form>
+            <div class="login-switch">
+                已有账号？<a href="javascript:void(0)" id="goLogin">返回登录</a>
+            </div>
+        </div>
+    </section>
+</main>
+<script src="/js/login.js"></script>
+</body>
+</html>
